@@ -4,7 +4,7 @@ FROM golang:1.27-alpine AS build
 # The Supervisor builds an add-on with its own folder as the build context, so
 # the Go sources cannot be copied from the repository root. They come from the
 # tag that matches the add-on version instead, which also pins what gets built.
-ARG WIBOX_VERSION=0.10.52
+ARG WIBOX_VERSION=0.10.53
 ADD https://github.com/gnacho/wibox-daemon/archive/refs/tags/v${WIBOX_VERSION}.tar.gz /tmp/src.tar.gz
 RUN mkdir -p /src && tar -xzf /tmp/src.tar.gz -C /src --strip-components=1
 WORKDIR /src
@@ -17,7 +17,7 @@ FROM $BUILD_FROM
 # a binary that exists inside it. ffmpeg is there for go2rtc's frame.jpeg, the
 # still image Home Assistant asks for when it is not streaming.
 ARG BUILD_ARCH=amd64
-ARG GO2RTC_VERSION=1.9.15
+ARG GO2RTC_VERSION=1.10.0
 
 RUN apk add --no-cache ca-certificates jq curl ffmpeg \
  && case "${BUILD_ARCH}" in aarch64) arch=arm64 ;; *) arch=amd64 ;; esac \

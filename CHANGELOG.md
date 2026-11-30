@@ -3,6 +3,14 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.53](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.53)
+
+v0.10.53: bundle go2rtc 1.10.0
+
+## [v0.10.52](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.52)
+
+v0.10.52: keep the live view warm after the last viewer
+
 ## [v0.10.51](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.51)
 
 v0.10.51: keep the live view warm after the last viewer
