@@ -40,8 +40,10 @@ WIBOX_TRICKLE_MS="$(value trickle_ms)"
 WIBOX_LOCK_WAIT="$(value lock_wait)"
 WIBOX_WARM_SECONDS="$(value warm_seconds)"
 WIBOX_FILLER_FILE=/data/filler.h264
+RTSP_USERNAME="$(value rtsp_username)"
+RTSP_PASSWORD="$(value rtsp_password)"
 
-for required in WIBOX_ACCOUNT WIBOX_PASSWORD WIBOX_DEVICE_ID WIBOX_UNLOCK_PASSWORD; do
+for required in WIBOX_ACCOUNT WIBOX_PASSWORD WIBOX_DEVICE_ID WIBOX_UNLOCK_PASSWORD WIBOX_API_TOKEN; do
     eval "current=\$$required"
     if [ -z "$current" ]; then
         echo "wibox: falta la opcion ${required}" >&2
@@ -101,6 +103,17 @@ api:
 rtsp:
   listen: "0.0.0.0:8556"
 YAML
+# go2rtc no pide la clave a las conexiones locales, asi que la ventana caliente
+# del daemon sigue entrando por 127.0.0.1. jq deja los valores entrecomillados.
+if [ -n "$RTSP_PASSWORD" ]; then
+    {
+        printf '  username: %s\n' "$(jq -n --arg v "${RTSP_USERNAME:-wibox}" '$v')"
+        printf '  password: %s\n' "$(jq -n --arg v "$RTSP_PASSWORD" '$v')"
+    } >> "$G2R_CONFIG"
+    chmod 600 "$G2R_CONFIG"
+else
+    echo "wibox: AVISO: rtsp_password vacio, cualquiera en la red puede ver la camara en el puerto 8556" >&2
+fi
 
 # La API HTTP (apertura y estado) va en segundo plano; el proceso principal es
 # go2rtc.

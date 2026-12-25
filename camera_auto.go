@@ -21,16 +21,19 @@ type cameraAuto struct {
 	token   string
 	stream  string
 	apiPort int
-	client  *http.Client
+	// apiToken es el token de la API del daemon, que protege la imagen fija.
+	apiToken string
+	client   *http.Client
 }
 
 func newCameraAuto(cfg config) *cameraAuto {
 	return &cameraAuto{
-		haURL:   strings.TrimSuffix(cfg.haURL, "/"),
-		token:   cfg.haToken,
-		stream:  cfg.haStream,
-		apiPort: cfg.apiPort,
-		client:  &http.Client{Timeout: 60 * time.Second},
+		haURL:    strings.TrimSuffix(cfg.haURL, "/"),
+		token:    cfg.haToken,
+		stream:   cfg.haStream,
+		apiPort:  cfg.apiPort,
+		apiToken: cfg.apiToken,
+		client:   &http.Client{Timeout: 60 * time.Second},
 	}
 }
 
@@ -60,7 +63,6 @@ func (c *cameraAuto) call(method, path string, body any) ([]byte, int, error) {
 	return raw, resp.StatusCode, nil
 }
 
-// stillURL compone http://<host del stream>:<puerto de la api>/health.
 func (c *cameraAuto) host() string {
 	if u, err := url.Parse(c.stream); err == nil && u.Hostname() != "" {
 		return u.Hostname()
@@ -68,12 +70,18 @@ func (c *cameraAuto) host() string {
 	return ""
 }
 
+// stillURL compone http://<host del stream>:<puerto de la api>/snapshot.jpg. El
+// token va en la URL porque la camara generica no deja mandar cabeceras.
 func (c *cameraAuto) stillURL() string {
 	host := c.stream
 	if h := c.host(); h != "" {
 		host = h
 	}
-	return fmt.Sprintf("http://%s:%d/snapshot.jpg", host, c.apiPort)
+	still := fmt.Sprintf("http://%s:%d/snapshot.jpg", host, c.apiPort)
+	if c.apiToken != "" {
+		still += "?token=" + url.QueryEscape(c.apiToken)
+	}
+	return still
 }
 
 // exists mira si ya hay una entrada de camara generica nuestra. Se mira la

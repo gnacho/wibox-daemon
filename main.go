@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -471,10 +472,25 @@ func (d *daemon) authOK(r *http.Request) bool {
 	if d.cfg.apiToken == "" {
 		return true
 	}
-	if r.Header.Get("Authorization") == "Bearer "+d.cfg.apiToken {
+	if sameToken(r.Header.Get("Authorization"), "Bearer "+d.cfg.apiToken) {
 		return true
 	}
-	return r.URL.Query().Get("token") == d.cfg.apiToken
+	return sameToken(r.URL.Query().Get("token"), d.cfg.apiToken)
+}
+
+func sameToken(got, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
+// apiListenAddr decide donde escucha la API. Sin token cualquiera que llegue al
+// puerto puede abrir la puerta y ver la camara, asi que en ese caso solo se
+// atiende a la propia maquina.
+func apiListenAddr(cfg config) string {
+	host := "0.0.0.0"
+	if cfg.apiToken == "" {
+		host = "127.0.0.1"
+	}
+	return fmt.Sprintf("%s:%d", host, cfg.apiPort)
 }
 
 func (d *daemon) writeJSON(w http.ResponseWriter, code int, v any) {
@@ -497,17 +513,24 @@ func (d *daemon) routes() http.Handler {
 			"service": "wibox-daemon",
 			"version": version,
 			"endpoints": map[string]string{
-				"/health":  "GET, sin token",
-				"/devices": "GET, Authorization: Bearer <token>",
-				"/open":    "GET ?device=<id>, Authorization: Bearer <token>",
+				"/health":       "GET, sin token",
+				"/devices":      "GET, Authorization: Bearer <token>",
+				"/open":         "GET ?device=<id>, Authorization: Bearer <token>",
+				"/snapshot.jpg": "GET ?token=<token>",
 			},
 		})
 	})
 	// Home Assistant pide una imagen fija para la camara y no acepta el JSON
 	// del health: sin una imagen de verdad el config flow responde
 	// invalid_still_image. Se pide un fotograma al vuelo a go2rtc y, si no lo
-	// hay (tunel sin montar, ffmpeg ausente), se sirve el relleno.
+	// hay (tunel sin montar, ffmpeg ausente), se sirve el relleno. Va con token
+	// como el resto: es la imagen del portal, y pedirla puede ocupar la unica
+	// sesion del timbre. Home Assistant lo manda en la URL (?token=).
 	mux.HandleFunc("/snapshot.jpg", func(w http.ResponseWriter, r *http.Request) {
+		if !d.authOK(r) {
+			d.writeJSON(w, 401, map[string]any{"error": "unauthorized"})
+			return
+		}
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store")
 		if frame := liveSnapshot(); len(frame) > 0 {
@@ -906,7 +929,10 @@ func main() {
 		go warm.run(warmStop)
 	}
 
-	addr := fmt.Sprintf("0.0.0.0:%d", cfg.apiPort)
+	addr := apiListenAddr(cfg)
+	if cfg.apiToken == "" {
+		log.Printf("AVISO: sin WIBOX_API_TOKEN la API solo atiende a esta maquina (%s)", addr)
+	}
 	log.Printf("wibox-daemon escuchando en %s (token %s)", addr, maskToken(cfg.apiToken))
 	log.Printf("via local: %s", orNone(cfg.lanAddr))
 

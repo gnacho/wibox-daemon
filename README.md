@@ -69,7 +69,7 @@ Everything through environment variables (or a systemd `EnvironmentFile`):
 | `WIBOX_UNLOCK_PASSWORD` | Opening PIN (no default, set it in the config file) |
 | `WIBOX_LAN_ADDR` | `ip:port` of the doorbell on the local network (stream port, 34567 by default) |
 | `WIBOX_LAN_PORT` | Port scanned by `-discover` (defaults to `34567`) |
-| `WIBOX_API_TOKEN` | HTTP API token. Empty = no authentication |
+| `WIBOX_API_TOKEN` | HTTP API token. Empty = the API only answers on `127.0.0.1` |
 | `WIBOX_API_PORT` | API port (defaults to `8087`) |
 | `WIBOX_CHANNEL` / `WIBOX_STREAM` | QUII channel and stream (defaults to `1` and `2`) |
 | `WIBOX_BASE_URL` | Manufacturer cloud |
@@ -163,6 +163,7 @@ GET  /devices                     Authorization: Bearer <token>
 GET  /open?device=<udid>          Authorization: Bearer <token>
 GET  /open?device=<udid>&wait=0   Authorization: Bearer <token>
 GET  /status                      Authorization: Bearer <token>
+GET  /snapshot.jpg?token=<token>  still frame of the camera
 ```
 
 Add `wait=0` to `/open` and the call returns at once with a 503 when the last
@@ -305,8 +306,12 @@ the daemon is its `exec:` source, which means the video session is only started
 when someone watches the camera and is killed afterwards.
 
 ```
-rtsp://<haos-ip>:8556/wibox
+rtsp://wibox:<rtsp_password>@<haos-ip>:8556/wibox
 ```
+
+Set `rtsp_password` in the add-on options: while it is empty, anybody on the
+network can watch the camera. The still image URL also carries the API token
+(`http://<haos-ip>:8087/snapshot.jpg?token=<api_token>`).
 
 Add it in Home Assistant as a generic camera (RTSP) or through the go2rtc
 integration. `starttimeout` comes from the `video_start_timeout` option (300 s
