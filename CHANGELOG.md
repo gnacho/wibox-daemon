@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.56](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.56)
+
+v0.10.56: the cloud login recovers on its own when the gateway forgets the duplex cookie. Before, every relogin reused the dead cookie and timed out until the add-on was restarted (#27).
+
 ## [v0.10.55](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.55)
 
 v0.10.55: build the daemon the add-on announces. 0.10.54 shipped the 0.10.53 binary; this one really contains the security changes of 0.10.54.
