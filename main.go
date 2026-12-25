@@ -352,6 +352,9 @@ func (d *daemon) relogin() error {
 	d.mu.Lock()
 	d.auth.session = ""
 	d.mu.Unlock()
+	// The duplex cookie may be the dead part: keeping it made every relogin
+	// time out for hours (#27).
+	d.auth.DropCookie()
 	return d.login()
 }
 

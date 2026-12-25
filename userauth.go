@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -231,6 +232,29 @@ func (u *UserAuth) command(command, contentClass string, fields [][2]string, tim
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
+	resp, err := u.commandOnce(command, contentClass, fields, timeout)
+	if !errors.Is(err, errStaleCookie) {
+		return resp, err
+	}
+	// The gateway forgot the duplex cookie: with it every command waits out
+	// its timeout for ever. A fresh cookie and one more try.
+	log.Printf("userauth: cookie del duplex caducada en %q; pido otra", command)
+	u.jsession = ""
+	return u.commandOnce(command, contentClass, fields, timeout)
+}
+
+// errStaleCookie: the up POST was refused with an empty body, which is how the
+// gateway answers a jsessionid it no longer knows. Nothing will come down.
+var errStaleCookie = errors.New("userauth: cookie jsessionid caducada")
+
+// DropCookie forgets the duplex cookie, so the next command asks for a new one.
+func (u *UserAuth) DropCookie() {
+	u.mu.Lock()
+	u.jsession = ""
+	u.mu.Unlock()
+}
+
+func (u *UserAuth) commandOnce(command, contentClass string, fields [][2]string, timeout time.Duration) (*Response, error) {
 	if err := u.ensureSession(); err != nil {
 		return nil, err
 	}
@@ -260,6 +284,9 @@ func (u *UserAuth) command(command, contentClass string, fields [][2]string, tim
 	upResp.Body.Close()
 	if debugOn() {
 		log.Printf("up cmd=%s status=%d len=%d body=%q", command, upResp.StatusCode, len(upRaw), truncate(string(upRaw), 300))
+	}
+	if (upResp.StatusCode < 200 || upResp.StatusCode > 299) && len(bytes.TrimSpace(upRaw)) == 0 {
+		return nil, fmt.Errorf("%w (subida %s: http %d)", errStaleCookie, command, upResp.StatusCode)
 	}
 	// Camino rapido: a veces el gateway contesta en el propio POST.
 	if len(bytes.TrimSpace(upRaw)) > 0 {
