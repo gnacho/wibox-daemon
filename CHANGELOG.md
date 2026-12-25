@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.55](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.55)
+
+v0.10.55: build the daemon the add-on announces. 0.10.54 shipped the 0.10.53 binary; this one really contains the security changes of 0.10.54.
+
 ## [v0.10.54](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.54)
 
 v0.10.54: require a token for the camera and close the API without one. The add-on no longer starts without `api_token`; set `rtsp_password` and add `?token=<api_token>` to the still image URL.
