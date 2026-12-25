@@ -73,7 +73,7 @@ creates the entry backed by the still image.
 # same flow_id as before
 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"still_image_url": "http://192.168.1.244:8087/snapshot.jpg",
+  -d '{"still_image_url": "http://192.168.1.244:8087/snapshot.jpg?token=API_TOKEN",
        "advanced": {"framerate": 2.0, "verify_ssl": false, "rtsp_transport": "tcp"}}' \
   $HASS/api/config/config_entries/flow/$FLOW
 # -> {"type":"form","step_id":"user_confirm",...}
@@ -101,7 +101,7 @@ stream that has media but no picture.
 HASS_URL=http://192.168.1.244:8123 \
 HASS_TOKEN=... \
 WIBOX_API=http://192.168.1.244:8087 \
-WIBOX_TOKEN=wiboxhaos2026 \
+WIBOX_TOKEN=... \
 deploy/create-camera-when-ready.sh
 ```
 

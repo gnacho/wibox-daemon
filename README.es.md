@@ -67,7 +67,7 @@ Todo por variables de entorno (o un fichero `EnvironmentFile` de systemd):
 | `WIBOX_UNLOCK_PASSWORD` | Pin de apertura (sin valor por defecto, se pone en la configuracion) |
 | `WIBOX_LAN_ADDR` | `ip:puerto` del timbre en la red local (puerto de stream, 34567 por defecto) |
 | `WIBOX_LAN_PORT` | Puerto que escanea `-discover` (por defecto `34567`) |
-| `WIBOX_API_TOKEN` | Token de la API HTTP. Vacio = sin autenticacion |
+| `WIBOX_API_TOKEN` | Token de la API HTTP. Vacio = la API solo atiende en `127.0.0.1` |
 | `WIBOX_API_PORT` | Puerto de la API (por defecto `8087`) |
 | `WIBOX_CHANNEL` / `WIBOX_STREAM` | Canal y stream de QUII (por defecto `1` y `2`) |
 | `WIBOX_BASE_URL` | Cloud del fabricante |
@@ -161,6 +161,7 @@ GET  /devices                     Authorization: Bearer <token>
 GET  /open?device=<udid>          Authorization: Bearer <token>
 GET  /open?device=<udid>&wait=0   Authorization: Bearer <token>
 GET  /status                      Authorization: Bearer <token>
+GET  /snapshot.jpg?token=<token>  imagen fija de la camara
 ```
 
 Con `wait=0` en `/open` la llamada responde al momento con un 503 si el ultimo
@@ -303,8 +304,12 @@ es su fuente `exec:`, o sea que la sesion de video solo se abre cuando alguien
 mira la camara y se corta al terminar.
 
 ```
-rtsp://<ip-del-haos>:8556/wibox
+rtsp://wibox:<rtsp_password>@<ip-del-haos>:8556/wibox
 ```
+
+Pon `rtsp_password` en las opciones del add-on: mientras este vacio, cualquiera
+en la red puede ver la camara. La URL de la imagen fija lleva tambien el token de
+la API (`http://<ip-del-haos>:8087/snapshot.jpg?token=<api_token>`).
 
 Se anade en Home Assistant como camara generica (RTSP) o con la integracion de
 go2rtc. `starttimeout` sale de la opcion `video_start_timeout` (300 s por
