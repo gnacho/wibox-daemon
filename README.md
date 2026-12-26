@@ -56,14 +56,52 @@ the race detector, `make cover` prints the coverage, `make build` writes the
 local binary and `make release` writes both architectures into `dist/` with the
 version read from `wibox/config.yaml`.
 
+## Getting the account credentials
+
+`WIBOX_ACCOUNT` and `WIBOX_PASSWORD` are not credentials you are given anywhere. The
+stock app never shows them, and the `invite_nologin` variant has no password prompt at
+all, because the password is one the client invents: the accept request carries
+`need-create=1` and a password, and the server creates the account protected by it.
+
+So they are generated here, from an invitation link:
+
+```bash
+wibox-daemon -accept-invite 'https://share.qvcloud.net/webs/invite_nologin/page_G0021/index.jsp?InviteCode=...&DeviceId=...&From=QrInvite'
+```
+
+It prints the lines to paste into the configuration:
+
+```
+WIBOX_ACCOUNT=OX00000000001f28dd003-2021-...
+WIBOX_PASSWORD=9d3c4eb4-1bd1-4875-a2e0-...
+WIBOX_DEVICE_ID=23123csfewyk
+WIBOX_CLIENT_ID=003-2021-...
+```
+
+Two things worth knowing before you start:
+
+- **The invitation is spent once it is used.** Generate a fresh one in the stock app
+  (device, settings, users, +, QR) and do not open it: copy the link. A used code is
+  answered with `100151007`.
+- **Keep the password.** The server never sends it back. Losing it means another
+  invitation.
+
+The link can be passed whole, hash and all - a real `InviteCode` can contain a literal
+`#` in the middle of the query, and URL parsers treat it as a fragment and lose the
+rest. If you only have the two values, `-accept-invite 'InviteCode=x&DeviceId=y'` works
+just as well.
+
+The `password-expired` date in the output is when the account password stops working
+and this has to be repeated.
+
 ## Configuration
 
 Everything through environment variables (or a systemd `EnvironmentFile`):
 
 | Variable | Purpose |
 |---|---|
-| `WIBOX_ACCOUNT` | Doorbell account (the one returned when accepting the invitation) |
-| `WIBOX_PASSWORD` | Password of that account |
+| `WIBOX_ACCOUNT` | Doorbell account, obtained with `-accept-invite` (see above) |
+| `WIBOX_PASSWORD` | Password of that account, the one `-accept-invite` printed |
 | `WIBOX_CLIENT_ID` | App client identifier (defaults to `003-2021-87dad215f30f1f7e`) |
 | `WIBOX_DEVICE_ID` | Doorbell UDID (when unset, the one passed in `/open` is used) |
 | `WIBOX_UNLOCK_PASSWORD` | Opening PIN (no default, set it in the config file) |

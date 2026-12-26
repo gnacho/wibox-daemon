@@ -54,14 +54,52 @@ detector de carreras, `make cover` imprime la cobertura, `make build` deja el
 binario local y `make release` deja las dos arquitecturas en `dist/` con la
 version leida de `wibox/config.yaml`.
 
+## Conseguir las credenciales de la cuenta
+
+`WIBOX_ACCOUNT` y `WIBOX_PASSWORD` no son credenciales que nadie te de. La app oficial
+no las ensena, y la variante `invite_nologin` ni siquiera pide una contrasena, porque la
+contrasena la inventa el cliente: la peticion de aceptacion lleva `need-create=1` y una
+contrasena, y el servidor crea la cuenta protegida con ella.
+
+Asi que se generan aqui, a partir de un enlace de invitacion:
+
+```bash
+wibox-daemon -accept-invite 'https://share.qvcloud.net/webs/invite_nologin/page_G0021/index.jsp?InviteCode=...&DeviceId=...&From=QrInvite'
+```
+
+Imprime las lineas que se pegan en la configuracion:
+
+```
+WIBOX_ACCOUNT=OX00000000001f28dd003-2021-...
+WIBOX_PASSWORD=9d3c4eb4-1bd1-4875-a2e0-...
+WIBOX_DEVICE_ID=23123csfewyk
+WIBOX_CLIENT_ID=003-2021-...
+```
+
+Dos cosas que conviene saber antes de empezar:
+
+- **La invitacion se gasta al usarla.** Genera una nueva en la app oficial (dispositivo,
+  ajustes, usuarios, +, QR) y no la abras: copia el enlace. Un codigo ya usado responde
+  `100151007`.
+- **Guarda la contrasena.** El servidor no la devuelve nunca. Perderla significa otra
+  invitacion.
+
+El enlace se pasa entero, con almohadilla incluida: un `InviteCode` real puede llevar un
+`#` literal en medio de la query, y los parseadores de URL lo toman por un fragmento y
+tiran el resto. Si solo tienes los dos valores, `-accept-invite 'InviteCode=x&DeviceId=y'`
+sirve igual.
+
+La fecha `password-expired` de la salida es cuando la contrasena de la cuenta deja de
+funcionar y hay que repetir el proceso.
+
 ## Configuracion
 
 Todo por variables de entorno (o un fichero `EnvironmentFile` de systemd):
 
 | Variable | Para que |
 |---|---|
-| `WIBOX_ACCOUNT` | Cuenta del timbre (la que devuelve aceptar la invitacion) |
-| `WIBOX_PASSWORD` | Contrasena de esa cuenta |
+| `WIBOX_ACCOUNT` | Cuenta del timbre, obtenida con `-accept-invite` (seccion anterior) |
+| `WIBOX_PASSWORD` | Contrasena de esa cuenta, la que imprimio `-accept-invite` |
 | `WIBOX_CLIENT_ID` | Identificador de cliente de la app (por defecto `003-2021-87dad215f30f1f7e`) |
 | `WIBOX_DEVICE_ID` | UDID del timbre (por defecto el que se use en `/open`) |
 | `WIBOX_UNLOCK_PASSWORD` | Pin de apertura (sin valor por defecto, se pone en la configuracion) |
