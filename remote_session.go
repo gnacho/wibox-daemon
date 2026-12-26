@@ -130,6 +130,7 @@ func establishRemote(cfg config, session string) (*remoteSession, error) {
 		Attempts:  cfg.remoteAttempts,
 		AwakePoll: cfg.remotePoll,
 		Budget:    cfg.remoteBudget,
+		Stop:      cfg.stop,
 	})
 	info, sessionFlag, err := m.connectAndP2PConnect(localIPs, localPort, "")
 	if err != nil {

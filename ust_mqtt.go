@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand"
@@ -94,6 +95,23 @@ type ustMqttConfig struct {
 	// agotan en medio minuto, justo cuando el timbre empieza a despertar.
 	Budget     time.Duration
 	ForceTrans int
+	// Stop corta el bucle de p2pconnect entre intentos. Nil = no se corta.
+	Stop <-chan struct{}
+}
+
+// errStopped indica que el bucle se corto por una senal, no por un fallo.
+var errStopped = errors.New("parado por senal")
+
+// waitOrStop espera d salvo que stop se cierre antes; dice si hay que parar.
+func waitOrStop(d time.Duration, stop <-chan struct{}) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-stop:
+		return true
+	case <-t.C:
+		return false
+	}
 }
 
 type ustMqtt struct {
@@ -652,6 +670,11 @@ func (m *ustMqtt) connectAndP2PConnect(localIPs []string, localUDPPort int, publ
 		if time.Now().After(deadline) {
 			break
 		}
+		select {
+		case <-m.cfg.Stop:
+			return nil, "", errStopped
+		default:
+		}
 		attempt++
 		// El aoffline de sub-device-state no es fiable: medido el 5-nov-2026,
 		// el servidor daba el timbre por dormido en el mismo minuto en que
@@ -688,7 +711,9 @@ func (m *ustMqtt) connectAndP2PConnect(localIPs []string, localUDPPort int, publ
 			}
 			// Las respuestas de dormido llegan en milisegundos: sin esta
 			// espera los intentos se agotan antes de que el timbre despierte.
-			time.Sleep(m.cfg.AwakePoll)
+			if waitOrStop(m.cfg.AwakePoll, m.cfg.Stop) {
+				return nil, "", errStopped
+			}
 		} else if logSilentAttempt(attempt, debugOn()) {
 			// Sin esta linea el silencio del servidor es indistinguible de un
 			// cuelgue: el 26-dic-2026 el proceso de video estuvo cuatro

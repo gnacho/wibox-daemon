@@ -31,6 +31,10 @@ var (
 )
 
 type config struct {
+	// stop se cierra con SIGINT/SIGTERM en el modo -video. Nil en el resto:
+	// un canal nil no se dispara nunca, asi que esos modos no cambian.
+	stop <-chan struct{}
+
 	account  string
 	password string
 	clientID string
@@ -805,6 +809,11 @@ func main() {
 				Password: remotePlayPassword(fresh),
 			}, nil
 		}
+		// go2rtc para el productor con SIGINT y lo mata 15 s despues: sin
+		// escuchar stop en la espera de p2pconnect y en el bucle de frames,
+		// cada vista abandonada retenia el candado de video hasta el SIGKILL
+		// (#51).
+		cfg.stop = stop
 		if err := runVideoLoop(cfg, fetch, os.Stdout, audioOut, stop); err != nil {
 			log.Fatalf("video: %v", err)
 		}

@@ -402,6 +402,9 @@ func runVideo(cfg config, session string, key []byte, password string, out io.Wr
 
 	for {
 		select {
+		case <-cfg.stop:
+			log.Printf("video: parado por senal tras %d frames de video", videoFrames)
+			return nil
 		case chunk, ok := <-t.incoming():
 			if !ok {
 				return fmt.Errorf("el tunel se cerro tras %d frames de video", videoFrames)
