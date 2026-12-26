@@ -5,6 +5,7 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestIterTargetsPicksOneOfEachKind(t *testing.T) {
@@ -343,5 +344,25 @@ func TestLogSilentAttemptKeepsEverythingUnderDebug(t *testing.T) {
 		if !logSilentAttempt(attempt, true) {
 			t.Fatalf("con depuracion activa el intento %d tendria que registrarse", attempt)
 		}
+	}
+}
+
+// go2rtc para el productor con SIGINT: la espera entre sondeos de un timbre
+// dormido tiene que cortarse al momento, no a los 45 s (#51).
+func TestWaitOrStopReturnsAsSoonAsStopCloses(t *testing.T) {
+	stop := make(chan struct{})
+	close(stop)
+	start := time.Now()
+	if !waitOrStop(time.Minute, stop) {
+		t.Fatal("con stop cerrado debia pedir parar")
+	}
+	if time.Since(start) > time.Second {
+		t.Fatalf("tardo %s en cortar", time.Since(start))
+	}
+}
+
+func TestWaitOrStopWaitsWithANilStop(t *testing.T) {
+	if waitOrStop(20*time.Millisecond, nil) {
+		t.Fatal("sin stop no debia pedir parar")
 	}
 }
