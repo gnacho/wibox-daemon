@@ -92,6 +92,27 @@ sirve igual.
 La fecha `password-expired` de la salida es cuando la contrasena de la cuenta deja de
 funcionar y hay que repetir el proceso.
 
+### Desde el add-on de Home Assistant
+
+El add-on tiene la opcion `accept_invite` para esto, porque el binario vive dentro de su
+contenedor y el contenedor se negaba a arrancar sin las credenciales que esto crea. Pega
+ahi el enlace, arranca el add-on y lee su registro:
+
+```
+result: 0
+WIBOX_ACCOUNT=OX00000000001f28dd003-2021-...
+WIBOX_PASSWORD=9d3c4eb4-1bd1-4875-a2e0-...
+wibox: copia las cuatro lineas WIBOX_* a las opciones del add-on y vacia accept_invite.
+```
+
+Copia las cuatro lineas al resto de opciones y vacia `accept_invite`. El add-on se para
+despues de imprimir: en ese arranque no sigue hasta levantar el daemon.
+
+Un reinicio no vuelve a enviar el enlace - la invitacion estaria gastada y la segunda
+respuesta seria `100151007` - asi que el registro del reinicio repite el resultado de la
+primera vez. La salida queda ademas en `/data/accept-invite.out` con permisos 0600,
+porque la contrasena no se vuelve a emitir.
+
 ## Configuracion
 
 Todo por variables de entorno (o un fichero `EnvironmentFile` de systemd):
