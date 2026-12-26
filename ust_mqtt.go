@@ -606,6 +606,19 @@ func (m *ustMqtt) publishNetinfo(localIPs []string, localUDPPort int, publicIP s
 	})
 }
 
+// logSilentAttempt decide si un intento SIN respuesta merece una linea. Los
+// intentos mudos cuestan los 12 s enteros del timeout, asi que en un
+// presupuesto de 240 s caben unos 20: uno de cada cinco deja cuatro lineas en
+// cuatro minutos, suficiente para distinguir "nadie contesta" de "colgado" sin
+// llenar el registro. Los de dormido se espacian mucho mas (cada 20) porque
+// llegan en milisegundos y son cientos.
+func logSilentAttempt(attempt int, debug bool) bool {
+	if debug {
+		return true
+	}
+	return attempt == 1 || attempt%5 == 0
+}
+
 func (m *ustMqtt) connectAndP2PConnect(localIPs []string, localUDPPort int, publicIP string) (*p2pConnectInfo, string, error) {
 	if err := m.connect(); err != nil {
 		return nil, "", err
@@ -632,7 +645,8 @@ func (m *ustMqtt) connectAndP2PConnect(localIPs []string, localUDPPort int, publ
 	requestSessionID := int64(rand.Uint32())
 
 	var info *p2pConnectInfo
-	deadline := time.Now().Add(m.cfg.Budget)
+	start := time.Now()
+	deadline := start.Add(m.cfg.Budget)
 	attempt := 0
 	for attempt < m.cfg.Attempts {
 		if time.Now().After(deadline) {
@@ -675,9 +689,22 @@ func (m *ustMqtt) connectAndP2PConnect(localIPs []string, localUDPPort int, publ
 			// Las respuestas de dormido llegan en milisegundos: sin esta
 			// espera los intentos se agotan antes de que el timbre despierte.
 			time.Sleep(m.cfg.AwakePoll)
+		} else if logSilentAttempt(attempt, debugOn()) {
+			// Sin esta linea el silencio del servidor es indistinguible de un
+			// cuelgue: el 26-dic-2026 el proceso de video estuvo cuatro
+			// minutos sin escribir nada y go2rtc lo mato antes del error
+			// final, asi que del registro no se podia sacar cual de los dos
+			// habia pasado.
+			log.Printf("p2p: sin respuesta a p2pconnect, intento %d/%d, %s de %s",
+				attempt, m.cfg.Attempts, time.Since(start).Round(time.Second), m.cfg.Budget)
 		}
 	}
 	if info == nil {
+		// Se escribe aqui ademas de devolverse: quien llama puede morir con el
+		// error en la mano - go2rtc mata el proceso al agotar su propio
+		// presupuesto - y entonces el motivo no llegaria al registro.
+		log.Printf("p2p: agotado sin candidatos tras %d/%d intentos en %s (presupuesto %s)",
+			attempt, m.cfg.Attempts, time.Since(start).Round(time.Second), m.cfg.Budget)
 		return nil, "", fmt.Errorf("timeout esperando p2pconnect response (session-flag=%s)", sessionFlag)
 	}
 
