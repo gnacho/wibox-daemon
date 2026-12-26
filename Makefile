@@ -30,11 +30,14 @@ cover:
 build:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) .
 
-## release: binarios de las dos arquitecturas con la version del add-on
+## release: binarios estaticos de las dos arquitecturas con la version del add-on
+# CGO_ENABLED=0 como en wibox/Dockerfile: sin el, el binario queda enlazado contra
+# la glibc de la maquina que corrio make, y un host de Home Assistant OS es Alpine.
+# Ahi no arrancaria, que es justo donde un usuario lo va a probar.
 release:
 	@echo "version: $(VERSION)"
 	mkdir -p $(DIST)
-	GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-linux-amd64 .
-	GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-linux-arm64 .
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-linux-amd64 .
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$(LDFLAGS)" -o $(DIST)/$(BIN)-linux-arm64 .
 	@ls -l $(DIST) | tail -2
 	@echo "ahora: git tag v$(VERSION) y gh release create v$(VERSION) $(DIST)/*"
