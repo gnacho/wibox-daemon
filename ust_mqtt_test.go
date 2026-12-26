@@ -316,3 +316,32 @@ func TestBuildSessionFlagHasSixtyFourChars(t *testing.T) {
 		t.Fatal("sanity de net.ParseIP")
 	}
 }
+
+func TestLogSilentAttemptSpacesTheMuteRetries(t *testing.T) {
+	// Un presupuesto de 240 s con intentos mudos de 12 s da unos 20 vueltas.
+	// Lo que se busca es que la primera deje rastro inmediato y que el resto
+	// baste para seguir el avance sin repetir la misma linea veinte veces.
+	var logged []int
+	for attempt := 1; attempt <= 20; attempt++ {
+		if logSilentAttempt(attempt, false) {
+			logged = append(logged, attempt)
+		}
+	}
+	want := []int{1, 5, 10, 15, 20}
+	if len(logged) != len(want) {
+		t.Fatalf("intentos registrados = %v, se esperaban %v", logged, want)
+	}
+	for i, a := range want {
+		if logged[i] != a {
+			t.Fatalf("intentos registrados = %v, se esperaban %v", logged, want)
+		}
+	}
+}
+
+func TestLogSilentAttemptKeepsEverythingUnderDebug(t *testing.T) {
+	for attempt := 1; attempt <= 7; attempt++ {
+		if !logSilentAttempt(attempt, true) {
+			t.Fatalf("con depuracion activa el intento %d tendria que registrarse", attempt)
+		}
+	}
+}
