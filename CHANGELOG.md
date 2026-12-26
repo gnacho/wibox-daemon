@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.57](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.57)
+
+v0.10.57: when the provider drops the cloud session and answers 100100001 (inconsistent session) or 100100000 (not logged in), the daemon logs in again and retries. Before, it kept sending the dead session and the cloud stayed in error until the add-on was restarted (#31).
+
 ## [v0.10.56](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.56)
 
 v0.10.56: the cloud login recovers on its own when the gateway forgets the duplex cookie. Before, every relogin reused the dead cookie and timed out until the add-on was restarted (#27).
