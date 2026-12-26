@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.60](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.60)
+
+v0.10.60: the daemon can now create the account it requires. `-accept-invite` takes an invitation link and prints the `WIBOX_ACCOUNT` and `WIBOX_PASSWORD` that had no documented source, and the add-on gained an `accept_invite` option so this works from Home Assistant, where the binary was locked inside a container that would not start without those very credentials (#42, #45). A p2pconnect attempt that gets no answer at all now says so in the log instead of passing in silence (#40).
+
 ## [v0.10.59](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.59)
 
 v0.10.59: `/open?wait=0` opens through a live video session even when the cloud device list says the doorbell is offline, which it does while the live view runs. Before, it answered 503 asleep (#37).
