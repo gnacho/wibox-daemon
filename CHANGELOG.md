@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.61](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.61)
+
+v0.10.61: the `-video` producer stops as soon as go2rtc sends SIGINT, also while it waits for a sleeping doorbell. Before, the signal was ignored until go2rtc's SIGKILL 15 s later, and the video lock stayed taken in the meantime (#51).
+
 ## [v0.10.60](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.60)
 
 v0.10.60: the daemon can now create the account it requires. `-accept-invite` takes an invitation link and prints the `WIBOX_ACCOUNT` and `WIBOX_PASSWORD` that had no documented source, and the add-on gained an `accept_invite` option so this works from Home Assistant, where the binary was locked inside a container that would not start without those very credentials (#42, #45). A p2pconnect attempt that gets no answer at all now says so in the log instead of passing in silence (#40).
