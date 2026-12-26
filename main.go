@@ -650,8 +650,10 @@ func (d *daemon) routes() http.Handler {
 		// Con wait=0 la llamada no espera a que el timbre despierte: si el
 		// ultimo chequeo del cloud lo vio dormido, se responde ya. Sirve para
 		// automatizaciones que no pueden quedarse cuatro minutos colgadas.
+		// Una sesion de video viva es la mejor prueba de que esta despierto: la
+		// lista del cloud sigue diciendo offline mientras hay directo (#37).
 		if r.URL.Query().Get("wait") == "0" {
-			if online, at := d.deviceOnlineState(device); !at.IsZero() && !online {
+			if online, at := d.deviceOnlineState(device); !at.IsZero() && !online && !videoSessionAlive(d.cfg.controlSock) {
 				d.writeJSON(w, 503, map[string]any{
 					"ok":    false,
 					"error": "el timbre esta dormido segun el ultimo chequeo del cloud",

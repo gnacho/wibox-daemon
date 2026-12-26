@@ -169,6 +169,13 @@ func controlStats(path string) (int, int, int, bool) {
 	return resp.Frames, resp.Keys, resp.Pending, resp.OK
 }
 
+// videoSessionAlive dice si hay una sesion de video atendiendo el canal de
+// control.
+func videoSessionAlive(path string) bool {
+	_, _, _, ok := controlStats(path)
+	return ok
+}
+
 // controlUnlock intenta abrir la puerta por la sesion de video en curso. El
 // segundo valor dice si habia alguien escuchando: si no, la API sigue con su
 // propio camino.

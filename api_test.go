@@ -465,6 +465,31 @@ func TestOpenWaitZeroTriesWhenTheBellIsAwake(t *testing.T) {
 	}
 }
 
+// The cloud list says offline while the live view runs (#37): with a video
+// session up, wait=0 must open through it instead of answering asleep.
+func TestOpenWaitZeroOpensThroughALiveSessionTheCloudCallsAsleep(t *testing.T) {
+	sock := t.TempDir() + "/ctrl.sock"
+	unlocks := 0
+	srv, err := newControlServer(sock, func() (int, error) { unlocks++; return 0, nil }, nil)
+	if err != nil {
+		t.Fatalf("servidor de control: %v", err)
+	}
+	defer srv.close()
+	d := &daemon{
+		cfg: config{apiToken: "secreto", deviceID: "dev-por-defecto", controlSock: sock, pin: "1379"},
+	}
+	d.recordDevices([]deviceInfo{{ID: "dev-por-defecto", Online: false}})
+
+	req := httptest.NewRequest("GET", "/open?wait=0", nil)
+	req.Header.Set("Authorization", "Bearer secreto")
+	rec := httptest.NewRecorder()
+	d.routes().ServeHTTP(rec, req)
+
+	if rec.Code != 200 || unlocks != 1 {
+		t.Fatalf("codigo=%d unlocks=%d, se esperaba 200 por la sesion de video", rec.Code, unlocks)
+	}
+}
+
 func TestOpenHonoursTheCooldownAfterASuccess(t *testing.T) {
 	calls := 0
 	d := newTestDaemon(func(string) (int, string, error) {
