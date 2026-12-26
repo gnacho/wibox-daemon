@@ -1,6 +1,7 @@
 #!/bin/sh
 # Reads the add-on options and hands them to the daemon as environment. The
-# daemon speaks the vendor cloud chain only, so no LAN address is configured.
+# add-on configures the vendor cloud chain only; the daemon itself also speaks
+# LAN (see issue #43).
 set -e
 
 OPTIONS=/data/options.json
@@ -42,6 +43,47 @@ WIBOX_WARM_SECONDS="$(value warm_seconds)"
 WIBOX_FILLER_FILE=/data/filler.h264
 RTSP_USERNAME="$(value rtsp_username)"
 RTSP_PASSWORD="$(value rtsp_password)"
+
+# El modo de alta va ANTES de exigir las credenciales: existe precisamente para
+# crearlas, y hasta ahora el add-on se negaba a arrancar sin ellas, asi que el
+# binario que las genera quedaba dentro de un contenedor que nunca encendia.
+ACCEPT_INVITE="$(value accept_invite)"
+if [ -n "$ACCEPT_INVITE" ]; then
+    STAMP=/data/accept-invite.used
+    OUT=/data/accept-invite.out
+    # La invitacion se gasta al usarla. Si el supervisor reinicia el contenedor
+    # (watchdog, boot: auto) el enlace NO se vuelve a enviar: se reimprime lo que
+    # dio la primera vez. Sin esta marca, un bucle de reinicios se come la
+    # invitacion y deja al usuario con 100151007 y sin credenciales.
+    LINK_ID="$(printf '%s' "$ACCEPT_INVITE" | sha256sum | cut -d' ' -f1)"
+    if [ -f "$STAMP" ] && grep -qx "$LINK_ID" "$STAMP"; then
+        echo "wibox: esta invitacion ya se envio una vez; no se repite." >&2
+        if [ -f "$OUT" ]; then
+            echo "wibox: resultado de aquel intento:" >&2
+            cat "$OUT" >&2
+        fi
+        echo "wibox: copia las lineas WIBOX_* a las opciones y vacia accept_invite." >&2
+        exit 0
+    fi
+
+    RC=0
+    wibox-daemon -accept-invite "$ACCEPT_INVITE" > "$OUT" 2>&1 || RC=$?
+    chmod 600 "$OUT" 2>/dev/null || true
+    # Solo se marca como gastada cuando el intercambio LLEGO al servidor (0 = alta
+    # hecha, 1 = veredicto del servidor). Un 2 es un enlace mal formado o un fallo
+    # de red: la invitacion sigue intacta y reintentar es legitimo.
+    if [ "$RC" -le 1 ]; then
+        printf '%s\n' "$LINK_ID" >> "$STAMP"
+    fi
+    cat "$OUT" >&2
+    if [ "$RC" -eq 0 ]; then
+        echo "wibox: copia las cuatro lineas WIBOX_* a las opciones del add-on y vacia accept_invite." >&2
+        echo "wibox: la contrasena no se vuelve a emitir; queda tambien en $OUT." >&2
+    else
+        echo "wibox: la aceptacion no prospero (codigo $RC); arriba esta el motivo." >&2
+    fi
+    exit 0
+fi
 
 for required in WIBOX_ACCOUNT WIBOX_PASSWORD WIBOX_DEVICE_ID WIBOX_UNLOCK_PASSWORD WIBOX_API_TOKEN; do
     eval "current=\$$required"

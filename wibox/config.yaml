@@ -19,6 +19,7 @@ ports_description:
 # unica forma de recuperar la API sin que el usuario entre a mirar.
 watchdog: "http://[HOST]:[PORT:8087]/health"
 options:
+  accept_invite: ""
   account: ""
   password: ""
   client_id: "003-2021-87dad215f30f1f7e"
@@ -47,6 +48,7 @@ options:
   lock_wait: 300
   warm_seconds: 180
 schema:
+  accept_invite: "str?"
   account: str
   password: password
   client_id: str

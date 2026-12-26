@@ -94,6 +94,27 @@ just as well.
 The `password-expired` date in the output is when the account password stops working
 and this has to be repeated.
 
+### From the Home Assistant add-on
+
+The add-on has an `accept_invite` option for this, because the binary lives inside its
+container and the container used to refuse to start without the very credentials this
+creates. Paste the link there, start the add-on, and read its log:
+
+```
+result: 0
+WIBOX_ACCOUNT=OX00000000001f28dd003-2021-...
+WIBOX_PASSWORD=9d3c4eb4-1bd1-4875-a2e0-...
+wibox: copia las cuatro lineas WIBOX_* a las opciones del add-on y vacia accept_invite.
+```
+
+Copy the four lines into the other options and clear `accept_invite`. The add-on stops
+after printing; it does not go on to run the daemon in that start.
+
+A restart does not send the link again - the invitation would be spent and the second
+answer would be `100151007` - so the log of a restart repeats the first result instead.
+The output is also kept in `/data/accept-invite.out` with mode 0600, since the password
+is never reissued.
+
 ## Configuration
 
 Everything through environment variables (or a systemd `EnvironmentFile`):
