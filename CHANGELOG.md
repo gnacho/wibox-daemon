@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.58](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.58)
+
+v0.10.58: P2P discovery falls back to another host. `/mst/query` answers 502 on r1-8, which broke the warm-up and the live view; discovery now tries `WIBOX_DISCOVERY_URL`, the base URL and then https://matainde.qvcloud.net (#34).
+
 ## [v0.10.57](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.57)
 
 v0.10.57: when the provider drops the cloud session and answers 100100001 (inconsistent session) or 100100000 (not logged in), the daemon logs in again and retries. Before, it kept sending the dead session and the cloud stayed in error until the add-on was restarted (#31).
