@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"strings"
 	"sync"
 	"time"
 )
@@ -25,13 +26,39 @@ func cachedUstServices(cfg config) (*ustServices, error) {
 	if servicesVal != nil && time.Since(servicesAt) < servicesTTL {
 		return servicesVal, nil
 	}
-	log.Printf("discovery en %s", cfg.baseURL)
-	s, err := queryUstServices(cfg.baseURL, cfg.clientID, ustOEM, ustApp, 15*time.Second)
-	if err != nil {
-		return nil, err
+	var errs []string
+	for _, u := range discoveryURLs(cfg) {
+		s, err := queryUstServices(u, cfg.clientID, ustOEM, ustApp, 15*time.Second)
+		if err != nil {
+			log.Printf("discovery en %s: %v", u, err)
+			errs = append(errs, err.Error())
+			continue
+		}
+		log.Printf("discovery en %s: ok", u)
+		servicesVal, servicesAt = s, time.Now()
+		return s, nil
 	}
-	servicesVal, servicesAt = s, time.Now()
-	return s, nil
+	return nil, fmt.Errorf("%s", strings.Join(errs, "; "))
+}
+
+// fallbackDiscoveryURL answers query-hlrv2 while /mst/query on r1-8 and r1-9
+// returns 502 (#34, measured 26-Dec-2026).
+const fallbackDiscoveryURL = "https://matainde.qvcloud.net"
+
+// discoveryURLs is where query-hlrv2 is tried, in order and without repeats:
+// the configured discovery URL, the base URL, then the known fallback.
+func discoveryURLs(cfg config) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, u := range []string{cfg.discoveryURL, cfg.baseURL, fallbackDiscoveryURL} {
+		u = strings.TrimSuffix(strings.TrimSpace(u), "/")
+		if u == "" || seen[u] {
+			continue
+		}
+		seen[u] = true
+		out = append(out, u)
+	}
+	return out
 }
 
 // remoteSession es la cadena remota ya establecida hasta tener un peer UDP

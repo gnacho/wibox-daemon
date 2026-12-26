@@ -43,6 +43,8 @@ type config struct {
 	channel  int
 	stream   int
 	baseURL  string
+	// discoveryURL, when set, is tried first for query-hlrv2 (#34).
+	discoveryURL string
 	// remote activa la cadena remota propia cuando no hay via local.
 	remote bool
 	// remoteOnly salta la via local aunque este configurada.
@@ -133,6 +135,7 @@ func loadConfig() config {
 		channel:        channel,
 		stream:         stream,
 		baseURL:        env("WIBOX_BASE_URL", "https://r1-8.qvcloud.net"),
+		discoveryURL:   env("WIBOX_DISCOVERY_URL", ""),
 		remote:         env("WIBOX_REMOTE", "1") != "0",
 		remoteOnly:     env("WIBOX_REMOTE_ONLY", "0") == "1",
 		remoteAttempts: attempts,
