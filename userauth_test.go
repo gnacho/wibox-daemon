@@ -19,13 +19,22 @@ type fakeGateway struct {
 	session  string
 	commands []string
 	result   int
+	// resultFor, when set, decides the result code per command.
+	resultFor func(command string) int
 }
 
 func (g *fakeGateway) envelope(command, content string) string {
 	return `<?xml version="1.0" encoding="UTF-8"?><envelope><header><flag>tdkcloud</flag>` +
 		`<version>v1.24</version><command>` + command + `</command><seq>1</seq>` +
 		`<session><id>` + g.session + `</id><timeout>0</timeout></session>` +
-		fmt.Sprintf(`<result>%d</result></header><content>`, g.result) + content + `</content></envelope>`
+		fmt.Sprintf(`<result>%d</result></header><content>`, g.resultOf(command)) + content + `</content></envelope>`
+}
+
+func (g *fakeGateway) resultOf(command string) int {
+	if g.resultFor != nil {
+		return g.resultFor(command)
+	}
+	return g.result
 }
 
 func (g *fakeGateway) serveHTTP(w http.ResponseWriter, r *http.Request) {

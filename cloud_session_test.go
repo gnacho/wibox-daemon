@@ -16,6 +16,9 @@ func TestStaleSessionDetectsDeadConnections(t *testing.T) {
 		{errors.New("session expired"), true},
 		{errors.New("use of closed network connection"), true},
 		{errors.New("el flujo aborto: result 1009"), false},
+		{&rejectedError{op: "get-device-list", result: resultInconsistentSession}, true},
+		{&rejectedError{op: "get-device-token", result: resultNotLoggedIn}, true},
+		{&rejectedError{op: "login", result: 100100003}, false},
 	}
 	for _, c := range cases {
 		if got := staleSession(c.err); got != c.want {
