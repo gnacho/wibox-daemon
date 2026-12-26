@@ -347,7 +347,7 @@ func (u *UserAuth) Login(account, password string) (*Response, error) {
 		return nil, err
 	}
 	if !resp.IsSuccess() {
-		return nil, fmt.Errorf("login rechazado result=%d", resp.Result)
+		return nil, &rejectedError{op: "login", result: resp.Result}
 	}
 	u.session = resp.Session
 	u.accountID = resp.Content["account-id"]
@@ -357,13 +357,31 @@ func (u *UserAuth) Login(account, password string) (*Response, error) {
 	return resp, nil
 }
 
+// rejectedError is the cloud answering a command with a result code that is
+// not success. The text keeps the old wording, which logs and HA sensors show.
+type rejectedError struct {
+	op     string
+	result int
+}
+
+func (e *rejectedError) Error() string {
+	return fmt.Sprintf("%s rechazado result=%d", e.op, e.result)
+}
+
+// Result codes of the official SDK (SDKStatus) that mean our session is gone
+// on the provider side: logging in again is the cure (#31).
+const (
+	resultNotLoggedIn         = 100100000
+	resultInconsistentSession = 100100001
+)
+
 func (u *UserAuth) DeviceList() (*Response, error) {
 	resp, err := u.command("get-device-list", "com.quvii.qvweb.userauth.bean.request.DevListReqContent", nil, 30*time.Second)
 	if err != nil {
 		return nil, err
 	}
 	if !resp.IsSuccess() {
-		return nil, fmt.Errorf("get-device-list rechazado result=%d", resp.Result)
+		return nil, &rejectedError{op: "get-device-list", result: resp.Result}
 	}
 	return resp, nil
 }
@@ -382,7 +400,7 @@ func (u *UserAuth) DeviceToken(deviceID string) (*DeviceToken, error) {
 		return nil, err
 	}
 	if !resp.IsSuccess() {
-		return nil, fmt.Errorf("get-device-token rechazado result=%d", resp.Result)
+		return nil, &rejectedError{op: "get-device-token", result: resp.Result}
 	}
 	t := &DeviceToken{
 		AuthCode:        firstOf(resp.Content, "auth-code", "out-auth-code"),

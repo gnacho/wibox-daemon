@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -337,6 +338,10 @@ func (d *daemon) login() error {
 func staleSession(err error) bool {
 	if err == nil {
 		return false
+	}
+	var rej *rejectedError
+	if errors.As(err, &rej) {
+		return rej.result == resultNotLoggedIn || rej.result == resultInconsistentSession
 	}
 	s := strings.ToLower(err.Error())
 	return strings.Contains(s, "timeout") || strings.Contains(s, "eof") ||
