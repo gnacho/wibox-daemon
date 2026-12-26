@@ -684,10 +684,19 @@ func main() {
 	configPath := flag.String("config", "", "fichero KEY=VALOR con la configuracion (para lanzarlo desde go2rtc u otro padre)")
 	talkPath := flag.String("talk", "", "manda un WAV PCM16 mono 8 kHz al altavoz del timbre por LAN (necesita WIBOX_LAN_ADDR)")
 	decodePath := flag.String("decode", "", "analiza un volcado hecho con WIBOX_RAW_DUMP usando la clave del token")
+	acceptInvite := flag.String("accept-invite", "", "acepta un enlace de invitacion del app oficial y escribe las credenciales de la cuenta nueva")
 	flag.Parse()
 	if *showVersion {
 		fmt.Printf("wibox-daemon %s %s/%s\n", version, runtime.GOOS, runtime.GOARCH)
 		return
+	}
+
+	// Antes de cargar la configuracion a proposito: este modo existe justamente
+	// para conseguir la cuenta y la contrasena que el resto del daemon exige.
+	if *acceptInvite != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), enrolTimeout)
+		defer cancel()
+		os.Exit(acceptInvitation(ctx, *acceptInvite, os.Stdout, os.Stderr))
 	}
 
 	// Se aplica antes de loadConfig: lo que no venga ya en el entorno se toma del
