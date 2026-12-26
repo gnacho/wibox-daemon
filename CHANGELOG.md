@@ -3,6 +3,10 @@
 Every release of this project, newest first. The full notes live in the
 release page linked from each entry.
 
+## [v0.10.59](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.59)
+
+v0.10.59: `/open?wait=0` opens through a live video session even when the cloud device list says the doorbell is offline, which it does while the live view runs. Before, it answered 503 asleep (#37).
+
 ## [v0.10.58](https://github.com/gnacho/wibox-daemon/releases/tag/v0.10.58)
 
 v0.10.58: P2P discovery falls back to another host. `/mst/query` answers 502 on r1-8, which broke the warm-up and the live view; discovery now tries `WIBOX_DISCOVERY_URL`, the base URL and then https://matainde.qvcloud.net (#34).
