@@ -115,8 +115,7 @@ func TestMaskTokenHidesTheSecret(t *testing.T) {
 	if got := maskToken("abc"); got != "***" {
 		t.Fatalf("maskToken corto=%q", got)
 	}
-	got := maskToken("token-de-ejemplo")
-	if !strings.HasPrefix(got, "token-") || !strings.Contains(got, "*") || strings.Contains(got, "ejemplo") {
+	if got := maskToken("token-de-ejemplo"); got != "***" {
 		t.Fatalf("maskToken largo=%q", got)
 	}
 }

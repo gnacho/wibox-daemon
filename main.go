@@ -999,10 +999,7 @@ func maskToken(t string) string {
 	if t == "" {
 		return "desactivado"
 	}
-	if len(t) <= 6 {
-		return "***"
-	}
-	return t[:6] + strings.Repeat("*", len(t)-6)
+	return "***"
 }
 
 func orNone(v string) string {
