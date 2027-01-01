@@ -182,6 +182,10 @@ type daemon struct {
 	statusMu sync.Mutex
 	lastOpen *openRecord
 
+	// opening se toma mientras dura una apertura, para que la espera entre
+	// aperturas cuente tambien antes de que la primera termine.
+	opening sync.Mutex
+
 	// Ultimo chequeo de la cadena cloud. Se refresca en segundo plano para
 	// que /status pueda avisar de unas credenciales caducadas sin pagar un
 	// login en cada consulta.
@@ -326,7 +330,7 @@ func (d *daemon) open(deviceID string) (int, string, error) {
 func (d *daemon) login() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.auth.session != "" {
+	if d.auth.Session() != "" {
 		return nil
 	}
 	if d.cfg.account == "" || d.cfg.password == "" {
@@ -361,9 +365,7 @@ func (d *daemon) relogin() error {
 	if d.auth == nil {
 		return fmt.Errorf("no hay cliente del cloud")
 	}
-	d.mu.Lock()
-	d.auth.session = ""
-	d.mu.Unlock()
+	d.auth.DropSession()
 	// The duplex cookie may be the dead part: keeping it made every relogin
 	// time out for hours (#27).
 	d.auth.DropCookie()
@@ -429,6 +431,14 @@ func deviceInfosFrom(resp *Response) []deviceInfo {
 	return out
 }
 
+// configFor es la configuracion con el timbre pedido en vez del configurado: la
+// cadena remota busca el dispositivo por ella.
+func (d *daemon) configFor(deviceID string) config {
+	cfg := d.cfg
+	cfg.deviceID = deviceID
+	return cfg
+}
+
 // openDoor pide el token del dispositivo y abre la puerta por la via local.
 func (d *daemon) openDoor(deviceID string) (int, string, error) {
 	if d.cfg.pin == "" {
@@ -436,15 +446,19 @@ func (d *daemon) openDoor(deviceID string) (int, string, error) {
 	}
 	// Si el proceso de video tiene la sesion abierta, el timbre no admite una
 	// segunda: se le pide la apertura por su socket. Va antes que el login y
-	// el token porque no hacen falta para nada en ese camino.
-	if rc, handled, cerr := controlUnlock(d.cfg.controlSock); handled && cerr == nil {
-		log.Printf("open %s rc=0 por la sesion de video", deviceID)
-		d.recordOpen(deviceID, "video", rc, nil)
-		return rc, "", nil
-	} else if handled {
-		// La sesion de video existe pero no consiguio abrir (tunel muerto,
-		// timeout). Un tunel nuevo si puede, asi que no se descarta.
-		log.Printf("open: la sesion de video no pudo abrir (%v), se prueba la via directa", cerr)
+	// el token porque no hacen falta para nada en ese camino. Esa sesion, como
+	// WIBOX_LAN_ADDR, es del timbre configurado: para otro no vale.
+	configured := d.cfg.deviceID == "" || deviceID == d.cfg.deviceID
+	if configured {
+		if rc, handled, cerr := controlUnlock(d.cfg.controlSock); handled && cerr == nil {
+			log.Printf("open %s rc=0 por la sesion de video", deviceID)
+			d.recordOpen(deviceID, "video", rc, nil)
+			return rc, "", nil
+		} else if handled {
+			// La sesion de video existe pero no consiguio abrir (tunel muerto,
+			// timeout). Un tunel nuevo si puede, asi que no se descarta.
+			log.Printf("open: la sesion de video no pudo abrir (%v), se prueba la via directa", cerr)
+		}
 	}
 
 	if err := d.login(); err != nil {
@@ -465,7 +479,7 @@ func (d *daemon) openDoor(deviceID string) (int, string, error) {
 	password := encodeDevicePassword(token.AuthCode)
 
 	// La via local va primero: es mas rapida y el video no sale del edificio.
-	if d.cfg.lanAddr != "" && !d.cfg.remoteOnly {
+	if configured && d.cfg.lanAddr != "" && !d.cfg.remoteOnly {
 		client, err := DialQuii(d.cfg.lanAddr, key, password, d.cfg.channel, d.cfg.stream, 5*time.Second)
 		if err == nil {
 			defer client.Close()
@@ -478,7 +492,7 @@ func (d *daemon) openDoor(deviceID string) (int, string, error) {
 	if !d.cfg.remote {
 		return -1, "", fmt.Errorf("sin via local y la remota esta desactivada (WIBOX_REMOTE=0)")
 	}
-	rc, err := remoteOpen(d.cfg, d.auth.session, key, password)
+	rc, err := remoteOpen(d.configFor(deviceID), d.auth.Session(), key, password)
 	d.recordOpen(deviceID, "remote", rc, err)
 	return rc, token.Expired, err
 }
@@ -638,6 +652,15 @@ func (d *daemon) routes() http.Handler {
 		// Una doble pulsacion no debe mandar dos ordenes al rele: si la
 		// ultima apertura salio bien hace un momento, se corta aqui.
 		if cd := d.cfg.openCooldown; cd > 0 {
+			if !d.opening.TryLock() {
+				d.writeJSON(w, 429, map[string]any{
+					"ok":            false,
+					"error":         "ya hay una apertura en curso",
+					"retry_after_s": int(cd.Seconds()) + 1,
+				})
+				return
+			}
+			defer d.opening.Unlock()
 			if rec := d.lastOpenCopy(); rec != nil && rec.RC == 0 && time.Since(rec.At) < cd {
 				// Cuanto falta para poder reintentar, redondeando hacia
 				// arriba: un cero aqui invitaria a reintentar de inmediato.
@@ -804,7 +827,7 @@ func main() {
 				return nil, fmt.Errorf("data-encode-key de %d bytes, se esperaban 32", len(fresh.DataEncodeKey))
 			}
 			return &videoCreds{
-				Session:  d.auth.session,
+				Session:  d.auth.Session(),
 				Key:      []byte(fresh.DataEncodeKey),
 				Password: remotePlayPassword(fresh),
 			}, nil
@@ -827,7 +850,7 @@ func main() {
 		if err := d.login(); err != nil {
 			log.Fatalf("login: %v", err)
 		}
-		if err := probeRemote(cfg, d.auth.session); err != nil {
+		if err := probeRemote(cfg, d.auth.Session()); err != nil {
 			log.Fatalf("ust: %v", err)
 		}
 		return
@@ -864,7 +887,7 @@ func main() {
 			log.Fatalf("token: %v", err)
 		}
 		key := []byte(tok.DataEncodeKey)
-		rc, err := remoteOpen(cfg, d.auth.session, key, remotePlayPassword(tok))
+		rc, err := remoteOpen(cfg, d.auth.Session(), key, remotePlayPassword(tok))
 		if err != nil {
 			log.Fatalf("remote: rc=%d err=%v", rc, err)
 		}
