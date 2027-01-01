@@ -124,6 +124,9 @@ func writeAudioFrame(ts *tsMuxer, audioOut io.Writer, ptsMS int64, bitstream []b
 	return true, err
 }
 
+// openRemoteSession permite sustituir la cadena remota en los tests.
+var openRemoteSession = establishRemote
+
 // runVideo abre la cadena remota, arranca el play y escribe el bitstream H264 en
 // Annex-B por el writer. Es lo que consume go2rtc desde Home Assistant con un
 // origen exec, asi que no hace falta montar un servidor RTSP aqui.
@@ -210,7 +213,7 @@ func runVideo(cfg config, session string, key []byte, password string, out io.Wr
 	// en p2pconnect que no van a terminar.
 	awaitOpenSettle(lockPath, cfg.openSettle)
 
-	s, err := establishRemote(cfg, session)
+	s, err := openRemoteSession(cfg, session)
 	if err != nil {
 		return err
 	}
@@ -405,6 +408,10 @@ func runVideo(cfg config, session string, key []byte, password string, out io.Wr
 		case <-cfg.stop:
 			log.Printf("video: parado por senal tras %d frames de video", videoFrames)
 			return nil
+		case <-maxC:
+			log.Printf("video: sesion cerrada tras %s con %d frames de video y %d de audio",
+				maxSession, videoFrames, audioFrames)
+			return nil
 		case chunk, ok := <-t.incoming():
 			if !ok {
 				return fmt.Errorf("el tunel se cerro tras %d frames de video", videoFrames)
@@ -457,10 +464,6 @@ func runVideo(cfg config, session string, key []byte, password string, out io.Wr
 					}
 					if !waitTimer.Stop() {
 						select {
-						case <-maxC:
-							log.Printf("video: sesion cerrada tras %s con %d frames de video y %d de audio",
-								maxSession, videoFrames, audioFrames)
-							return nil
 						case <-waitTimer.C:
 						default:
 						}

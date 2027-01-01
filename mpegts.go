@@ -26,7 +26,7 @@ const (
 type tsMuxer struct {
 	w        io.Writer
 	cc       map[uint16]byte
-	lastPTS  map[uint16]uint32
+	lastPTS  map[uint16]uint64
 	basePTS  map[uint16]int64
 	written  bool
 	patPMT   []byte
@@ -38,7 +38,7 @@ func newTSMuxer(w io.Writer) *tsMuxer {
 	m := &tsMuxer{
 		w:        w,
 		cc:       map[uint16]byte{},
-		lastPTS:  map[uint16]uint32{},
+		lastPTS:  map[uint16]uint64{},
 		basePTS:  map[uint16]int64{},
 		videoPID: tsPIDVideo,
 		audioPID: tsPIDAudio,
@@ -129,7 +129,7 @@ func (m *tsMuxer) packSection(pid uint16, section []byte) []byte {
 }
 
 // writePES empaqueta un PES completo en paquetes TS de 188 bytes.
-func (m *tsMuxer) writePES(pid uint16, streamID byte, pts uint32, payload []byte) error {
+func (m *tsMuxer) writePES(pid uint16, streamID byte, pts uint64, payload []byte) error {
 	pesLen := 3 + 5 + len(payload)
 	pes := make([]byte, 6+3+5, 6+3+5+len(payload))
 	pes[0], pes[1], pes[2] = 0x00, 0x00, 0x01
@@ -181,7 +181,7 @@ func (m *tsMuxer) writePES(pid uint16, streamID byte, pts uint32, payload []byte
 
 // writeTimestamp codifica un PTS de 33 bits con los bits marcadores del
 // estandar.
-func writeTimestamp(b []byte, t uint32) {
+func writeTimestamp(b []byte, t uint64) {
 	b[0] = 0x21 | byte((t>>29)&0x0E)
 	b[1] = byte(t >> 22)
 	b[2] = 0x01 | byte((t>>14)&0xFE)
@@ -235,7 +235,7 @@ func (m *tsMuxer) writeHeaderIfNeeded() error {
 
 // ptsFor mantiene el PTS monotono por PID: un retroceso de la marca de tiempo
 // del demuxer hace que los reproductores descarten el frame.
-func (m *tsMuxer) ptsFor(pid uint16, ptsMS int64) uint32 {
+func (m *tsMuxer) ptsFor(pid uint16, ptsMS int64) uint64 {
 	if ptsMS < 0 {
 		ptsMS = 0
 	}
@@ -252,12 +252,12 @@ func (m *tsMuxer) ptsFor(pid uint16, ptsMS int64) uint32 {
 	} else {
 		ptsMS = 0
 	}
-	pts := uint32(ptsMS) * 90
-	if last, ok := m.lastPTS[pid]; ok && int32(pts-last) <= 0 {
+	pts := uint64(ptsMS) * 90
+	if last, ok := m.lastPTS[pid]; ok && pts <= last {
 		// Repetir la marca no vale: el demuxer lo rechaza con "non
 		// monotonically increasing dts". Se avanza un tick de 90 kHz.
 		pts = last + 1
 	}
 	m.lastPTS[pid] = pts
-	return pts & 0x1FFFFFFF
+	return pts & 0x1FFFFFFFF
 }
