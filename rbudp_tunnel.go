@@ -251,7 +251,8 @@ func (t *rbTunnel) receiveLoop() {
 }
 
 func (t *rbTunnel) handleDatagram(raw []byte) {
-	if readU32(raw, 0) != rbMarker {
+	// El estado esta en 0x14: con menos de 0x18 bytes no hay nada que leer.
+	if len(raw) < 0x18 || readU32(raw, 0) != rbMarker {
 		return
 	}
 	status := readU32(raw, 0x14)

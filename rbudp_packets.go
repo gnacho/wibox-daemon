@@ -134,7 +134,7 @@ func buildRbWrapped(inner []byte, word4, word8, localID, remoteID, statusWord ui
 // parseRbWrapped saca el paquete interior. Ojo: un envoltorio construido por
 // nosotros cae por la rama directa y no lleva tag.
 func parseRbWrapped(packet []byte) (inner []byte, tag8 []byte, err error) {
-	if len(packet) < 0x20 {
+	if len(packet) < 0x24 {
 		return nil, nil, fmt.Errorf("envoltorio RB corto: %d bytes", len(packet))
 	}
 	innerTotal := int(readU32(packet, 0x20))
@@ -142,7 +142,7 @@ func parseRbWrapped(packet []byte) (inner []byte, tag8 []byte, err error) {
 		return packet[0x1C : 0x1C+innerTotal], nil, nil
 	}
 	payload := packet[0x24:]
-	if len(payload) != 8+(innerTotal-0x10) {
+	if innerTotal < 0x10 || len(payload) != 8+(innerTotal-0x10) {
 		return nil, nil, fmt.Errorf("envoltorio RB con tamano inconsistente: %d", len(payload))
 	}
 	inner = make([]byte, innerTotal)
@@ -188,6 +188,9 @@ func parseKcpConnectResponse(packet []byte) (*kcpConnectResponse, error) {
 		out.ConnectID = readU32(packet, 0x28)
 		out.DestID = readU32(packet, int(packetLength)-4)
 		return out, nil
+	}
+	if len(packet) < 0x3C {
+		return nil, fmt.Errorf("respuesta de connect corta: %d bytes", len(packet))
 	}
 	out.ConnectID = readU32(packet, 0x18)
 	out.DestID = readU32(packet, 0x38)
