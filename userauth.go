@@ -105,7 +105,7 @@ func (u *UserAuth) ensureSession() error {
 			continue
 		}
 		if debugOn() {
-			log.Printf("down(cookie) status=%d setcookie=%v", resp.StatusCode, resp.Header.Values("Set-Cookie"))
+			log.Printf("down(cookie) status=%d cookies=%d", resp.StatusCode, len(resp.Header.Values("Set-Cookie")))
 		}
 		var found string
 		for _, c := range resp.Header.Values("Set-Cookie") {
