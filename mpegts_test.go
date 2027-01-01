@@ -106,7 +106,7 @@ func TestTSMuxerPTSIsMonotonic(t *testing.T) {
 	}
 	// Las marcas se refieren al primer frame (1000), asi que 1100 son 100 ms:
 	// 9000 ticks de 90 kHz. La que retrocede se queda en un tick por delante.
-	if m.lastPTS[tsPIDVideo] != uint32(9000) {
+	if m.lastPTS[tsPIDVideo] != uint64(9000) {
 		t.Fatalf("PTS final %d, se esperaban 9000", m.lastPTS[tsPIDVideo])
 	}
 	checkTSPackets(t, buf.Bytes())
