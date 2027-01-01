@@ -43,3 +43,36 @@ func TestDaemonLoginNeedsCredentials(t *testing.T) {
 		t.Fatal("sin credenciales el login debe fallar")
 	}
 }
+
+// El vigilante del cloud puede renovar la sesion mientras otra peticion la usa.
+// Lo que comprueba este test lo dice el detector de carreras.
+func TestSessionIsSafeToReadDuringARelogin(t *testing.T) {
+	g := &fakeGateway{session: "SESION"}
+	srv := httptest.NewServer(http.HandlerFunc(g.serveHTTP))
+	defer srv.Close()
+
+	d := &daemon{
+		cfg:  config{account: "cuenta", password: "clave"},
+		auth: NewUserAuth(srv.URL, "003-2021-87dad215f30f1f7e"),
+	}
+	if err := d.login(); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- d.relogin() }()
+	for running := true; running; {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("relogin: %v", err)
+			}
+			running = false
+		default:
+			d.auth.Session()
+			d.auth.DeviceToken("bell1")
+		}
+	}
+	if got := d.auth.Session(); got != "SESION" {
+		t.Fatalf("sesion=%q", got)
+	}
+}

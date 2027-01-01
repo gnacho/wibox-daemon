@@ -247,6 +247,20 @@ func (u *UserAuth) command(command, contentClass string, fields [][2]string, tim
 // gateway answers a jsessionid it no longer knows. Nothing will come down.
 var errStaleCookie = errors.New("userauth: cookie jsessionid caducada")
 
+// Session es la sesion abierta, o vacia si no hay ninguna.
+func (u *UserAuth) Session() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.session
+}
+
+// DropSession olvida la sesion, para que el siguiente login abra otra.
+func (u *UserAuth) DropSession() {
+	u.mu.Lock()
+	u.session = ""
+	u.mu.Unlock()
+}
+
 // DropCookie forgets the duplex cookie, so the next command asks for a new one.
 func (u *UserAuth) DropCookie() {
 	u.mu.Lock()
@@ -349,6 +363,8 @@ func (u *UserAuth) Login(account, password string) (*Response, error) {
 	if !resp.IsSuccess() {
 		return nil, &rejectedError{op: "login", result: resp.Result}
 	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	u.session = resp.Session
 	u.accountID = resp.Content["account-id"]
 	if u.accountID == "" {

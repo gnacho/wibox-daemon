@@ -330,7 +330,7 @@ func (d *daemon) open(deviceID string) (int, string, error) {
 func (d *daemon) login() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.auth.session != "" {
+	if d.auth.Session() != "" {
 		return nil
 	}
 	if d.cfg.account == "" || d.cfg.password == "" {
@@ -365,9 +365,7 @@ func (d *daemon) relogin() error {
 	if d.auth == nil {
 		return fmt.Errorf("no hay cliente del cloud")
 	}
-	d.mu.Lock()
-	d.auth.session = ""
-	d.mu.Unlock()
+	d.auth.DropSession()
 	// The duplex cookie may be the dead part: keeping it made every relogin
 	// time out for hours (#27).
 	d.auth.DropCookie()
@@ -494,7 +492,7 @@ func (d *daemon) openDoor(deviceID string) (int, string, error) {
 	if !d.cfg.remote {
 		return -1, "", fmt.Errorf("sin via local y la remota esta desactivada (WIBOX_REMOTE=0)")
 	}
-	rc, err := remoteOpen(d.configFor(deviceID), d.auth.session, key, password)
+	rc, err := remoteOpen(d.configFor(deviceID), d.auth.Session(), key, password)
 	d.recordOpen(deviceID, "remote", rc, err)
 	return rc, token.Expired, err
 }
@@ -829,7 +827,7 @@ func main() {
 				return nil, fmt.Errorf("data-encode-key de %d bytes, se esperaban 32", len(fresh.DataEncodeKey))
 			}
 			return &videoCreds{
-				Session:  d.auth.session,
+				Session:  d.auth.Session(),
 				Key:      []byte(fresh.DataEncodeKey),
 				Password: remotePlayPassword(fresh),
 			}, nil
@@ -852,7 +850,7 @@ func main() {
 		if err := d.login(); err != nil {
 			log.Fatalf("login: %v", err)
 		}
-		if err := probeRemote(cfg, d.auth.session); err != nil {
+		if err := probeRemote(cfg, d.auth.Session()); err != nil {
 			log.Fatalf("ust: %v", err)
 		}
 		return
@@ -889,7 +887,7 @@ func main() {
 			log.Fatalf("token: %v", err)
 		}
 		key := []byte(tok.DataEncodeKey)
-		rc, err := remoteOpen(cfg, d.auth.session, key, remotePlayPassword(tok))
+		rc, err := remoteOpen(cfg, d.auth.Session(), key, remotePlayPassword(tok))
 		if err != nil {
 			log.Fatalf("remote: rc=%d err=%v", rc, err)
 		}
